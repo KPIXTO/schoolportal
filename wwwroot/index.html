@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus Portal</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f3f5f9;color:#1c2333}
+header{background:#1d3557;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:960px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px #0002}
+button{background:#1d3557;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+button.red{background:#c0392b}
+input{width:100%;padding:8px;margin:4px 0 10px;box-sizing:border-box;border:1px solid #bbb;border-radius:6px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid button{padding:26px;font-size:17px}
+pre{background:#111;color:#8f8;padding:10px;border-radius:6px;white-space:pre-wrap}
+.err{color:#c0392b}
+</style></head><body>
+<header><b>Campus Portal</b><span id="who"></span></header>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL={fees:'Pay Fees',results:'Check Results',courses:'Register Courses',exeat:'Request Exeat',audit:'Security Audit Log',dashboard:'Admin Dashboard'};
+async function api(m,u,b){
+  const r=await fetch(u,{method:m,headers:{'X-Requested-With':'fetch','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+  let d=null;try{d=await r.json()}catch{}
+  if(d?.error==='session_revoked'){login('Too many blocked requests. Your session was ended for security.');throw 0}
+  if(r.status===401&&u!=='/api/auth/login'){login('Session ended. Please log in again.');throw 0}
+  return {ok:r.ok,status:r.status,data:d};
+}
+function login(msg=''){
+  $('#who').innerHTML='';
+  app.innerHTML=`<div class="card"><h2>Portal login</h2><p class="err">${esc(msg)}</p>
+  <input id="u" placeholder="Username" onkeydown="if(event.key==='Enter')doLogin()"><input id="p" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button onclick="doLogin()">Log in</button><p><small>Demo: student1 / Pass@123 &nbsp;|&nbsp; admin: admin1 / Admin@123</small></p></div>`;
+}
+async function doLogin(){
+  const r=await api('POST','/api/auth/login',{username:$('#u').value,password:$('#p').value});
+  r.ok?picker(r.data.services):login(r.data?.error||'Login failed');
+}
+function picker(list){
+  $('#who').innerHTML='<button class="red" onclick="logout()">Log out</button>';
+  app.innerHTML=`<div class="card"><h2>What do you want to do?</h2>
+  <p>You can use only one service per login. To use another, log out and log in again.</p>
+  <div class="grid">${list.map(s=>`<button onclick="pick('${s}')">${LABEL[s]||s}</button>`).join('')}</div></div>`;
+}
+async function pick(s){const r=await api('POST','/api/session/select',{service:s});r.ok?show(s):alert(r.data?.error)}
+async function logout(){try{await api('POST','/api/auth/logout')}catch{}login()}
+async function init(){
+  const r=await fetch('/api/session/me',{headers:{'X-Requested-With':'fetch'}});
+  if(!r.ok)return login();
+  const me=await r.json();
+  me.service?show(me.service):picker((await api('GET','/api/services')).data);
+}
+const tbl=(rows,cols,extra)=>'<table>'+rows.map(x=>'<tr>'+cols.map(c=>`<td>${esc(x[c])}</td>`).join('')+(extra?`<td>${extra(x)}</td>`:'')+'</tr>').join('')+'</table>';
+const V={
+ async fees(){const a=(await api('GET','/api/fees/invoices')).data,h=(await api('GET','/api/fees/history')).data;
+  return '<h3>Invoices</h3>'+tbl(a,['Description','Amount','Status'],x=>x.Status==='Unpaid'?`<button onclick="act('POST','/api/fees/pay/${x.Id}','fees')">Pay</button>`:'')+'<h3>Payment history</h3>'+tbl(h,['Description','Amount','PaidAt','Ref'])},
+ async results(){return '<h3>Transcript</h3>'+tbl((await api('GET','/api/results/transcript')).data,['Code','Title','Semester','Score','Grade'])},
+ async courses(){const a=(await api('GET','/api/courses/available')).data,g=(await api('GET','/api/courses/registered')).data;
+  return '<h3>Registered</h3>'+tbl(g,['Code','Title','Units'],x=>`<button class="red" onclick="act('DELETE','/api/courses/register/${x.Id}','courses')">Drop</button>`)
+   +'<h3>Available</h3>'+tbl(a,['Code','Title','Units'],x=>`<button onclick="act('POST','/api/courses/register/${x.Id}','courses')">Register</button>`)},
+ async exeat(){const l=(await api('GET','/api/exeat/requests')).data;
+  return `<h3>New request</h3><input id="re" placeholder="Reason"><input id="de" placeholder="Destination">
+  <input id="dp" type="date"><input id="bk" type="date"><button onclick="sendExeat()">Submit</button><p id="ee" class="err"></p>
+  <h3>My requests</h3>`+tbl(l,['Reason','Destination','Depart','Back','Status'])}
+};
+V.dashboard=async()=>{const o=(await api('GET','/api/admin/overview')).data[0],st=(await api('GET','/api/admin/students')).data,ex=(await api('GET','/api/admin/exeat')).data;
+ const box=(k,v)=>`<div style="flex:1;min-width:120px;background:#f3f5f9;border-radius:8px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:600">${esc(v)}</div><small>${k}</small></div>`;
+ return `<div style="display:flex;gap:10px;flex-wrap:wrap">${box('Students',o.Students)}${box('Fees collected (₦)',o.Collected)}${box('Fees outstanding (₦)',o.Outstanding)}${box('Course registrations',o.Registrations)}${box('Pending exeat',o.PendingExeat)}</div>
+ <h3>Exeat requests</h3>`+tbl(ex,['Student','Reason','Destination','Depart','Back','Status'],x=>x.Status==='Pending'?`<button onclick="act('POST','/api/admin/exeat/${x.Id}/approve','dashboard')">Approve</button> <button class="red" onclick="act('POST','/api/admin/exeat/${x.Id}/reject','dashboard')">Reject</button>`:'')
+ +'<h3>Students</h3>'+tbl(st,['Matric','FullName','Username','Courses','Owing'])};
+V.audit=async()=>{const s=(await api('GET','/api/admin/summary')).data[0],a=(await api('GET','/api/admin/audit')).data;
+ return `<p>Logins: <b>${s.Logins}</b> | Failed logins: <b>${s.FailedLogins}</b> | Blocked requests: <b>${s.Blocked}</b> | Sessions revoked: <b>${s.Revoked}</b> | Active sessions: <b>${s.ActiveSessions}</b></p>
+ <button onclick="show('audit')">Refresh</button><table style="font-size:13px">`+a.map(x=>`<tr${/^(deny|login_fail)/.test(x.Event)?' style="background:#fdecea"':''}>`+['At','User','Service','Event','Detail','Ip'].map(c=>`<td>${esc(x[c])}</td>`).join('')+'</tr>').join('')+'</table>'};
+async function act(m,u,s){await api(m,u);show(s)}
+async function sendExeat(){
+  const r=await api('POST','/api/exeat/request',{reason:$('#re').value,destination:$('#de').value,depart:$('#dp').value,back:$('#bk').value});
+  r.ok?show('exeat'):$('#ee').textContent=r.data?.error||'Failed';
+}
+async function probe(u){const r=await api('GET',u);$('#out').textContent=`GET ${u}  ->  ${r.status}`+(r.ok?' (allowed)':' ('+(r.data?.error||'blocked')+')')}
+async function show(s){
+  $('#who').innerHTML=`<span>Service: <b>${LABEL[s]}</b></span> <button class="red" onclick="logout()">Log out</button>`;
+  app.innerHTML=`<div class="card"><h2>${LABEL[s]}</h2><div id="body">Loading...</div></div>
+  <div class="card" id="demo"><b>Security demo</b><p>Try calling other services' APIs from this locked session. Three blocked attempts end the session.</p>
+  ${Object.keys(LABEL).filter(k=>k!=='audit'&&k!=='dashboard').map(k=>`<button onclick="probe('${{fees:'/api/fees/invoices',results:'/api/results/transcript',courses:'/api/courses/available',exeat:'/api/exeat/requests'}[k]}')">${LABEL[k]} API</button>`).join(' ')}
+  <pre id="out">Results appear here</pre></div>`;
+  $('#body').innerHTML=await V[s]();
+  if(s==='audit'||s==='dashboard')$('#demo').remove();
+}
+init();
+</script></body></html>
