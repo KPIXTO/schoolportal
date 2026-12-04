@@ -1,0 +1,166 @@
+{
+  "alwaysAllowed": [
+    {
+      "method": "POST",
+      "path": "/api/auth/logout"
+    },
+    {
+      "method": "GET",
+      "path": "/api/session/me"
+    }
+  ],
+  "pendingAllowed": [
+    {
+      "method": "GET",
+      "path": "/api/services"
+    },
+    {
+      "method": "POST",
+      "path": "/api/session/select"
+    }
+  ],
+  "services": {
+    "fees": {
+      "roles": [
+        "student"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/fees/invoices"
+        },
+        {
+          "method": "GET",
+          "path": "/api/fees/history"
+        },
+        {
+          "method": "POST",
+          "path": "/api/fees/pay/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/fees/receipt/{id}"
+        }
+      ],
+      "tables": [
+        "Invoices",
+        "Payments"
+      ]
+    },
+    "results": {
+      "roles": [
+        "student"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/results/semesters"
+        },
+        {
+          "method": "GET",
+          "path": "/api/results/semester/{id}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/results/transcript"
+        }
+      ],
+      "tables": [
+        "Results"
+      ]
+    },
+    "courses": {
+      "roles": [
+        "student"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/courses/available"
+        },
+        {
+          "method": "GET",
+          "path": "/api/courses/registered"
+        },
+        {
+          "method": "POST",
+          "path": "/api/courses/register/{id}"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/courses/register/{id}"
+        }
+      ],
+      "tables": [
+        "Courses",
+        "Registrations"
+      ]
+    },
+    "exeat": {
+      "roles": [
+        "student"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/exeat/requests"
+        },
+        {
+          "method": "POST",
+          "path": "/api/exeat/request"
+        }
+      ],
+      "tables": [
+        "ExeatRequests"
+      ]
+    },
+    "audit": {
+      "roles": [
+        "admin"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/admin/summary"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/audit"
+        }
+      ],
+      "tables": [
+        "Audit",
+        "Sessions"
+      ]
+    },
+    "dashboard": {
+      "roles": [
+        "admin"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/admin/overview"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/students"
+        },
+        {
+          "method": "GET",
+          "path": "/api/admin/exeat"
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/exeat/{id}/{action}"
+        }
+      ],
+      "tables": [
+        "Users",
+        "Invoices",
+        "Registrations",
+        "Exeat"
+      ]
+    }
+  }
+}
